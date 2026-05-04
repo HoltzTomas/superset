@@ -153,3 +153,98 @@ test('formatColumnValue with small number format and currency', () => {
   expect(result).toContain('€');
   expect(result).toContain('0.5000');
 });
+
+// Regression for https://github.com/apache/superset/issues/36189 — very small
+// non-zero values were rendered as the raw number when no `d3SmallNumberFormat`
+// was configured because the column's primary formatter was discarded.
+test.each([
+  ['.8%', -0.00001229, '-0.00122900%'],
+  ['.4%', -0.00001229, '-0.0012%'],
+  // `.2%` rounds to 0 for this magnitude; what matters is that the format is
+  // applied at all (`%` suffix present) rather than the raw number leaking.
+  ['.2%', -0.00001229, '0.00%'],
+  ['.8%', 0.00001229, '0.00122900%'],
+])(
+  'formatColumnValue applies %s percentage format to very small value %s',
+  (formatString, value, expected) => {
+    const column: DataColumnMeta = {
+      key: 'pct',
+      label: 'Pct',
+      dataType: GenericDataType.Numeric,
+      formatter: getNumberFormatter(formatString),
+      isNumeric: true,
+    };
+
+    const [, result] = formatColumnValue(column, value);
+    expect(result).toBe(expected);
+  },
+);
+
+test('formatColumnValue keeps percentage format when d3SmallNumberFormat is null', () => {
+  // Column config persisted to JSON converts `undefined` to `null`; the small
+  // number branch must still fall back to the column's main formatter.
+  const column: DataColumnMeta = {
+    key: 'pct',
+    label: 'Pct',
+    dataType: GenericDataType.Numeric,
+    formatter: getNumberFormatter('.8%'),
+    isNumeric: true,
+    config: {
+      d3SmallNumberFormat: null as unknown as string,
+    },
+  };
+
+  const [, result] = formatColumnValue(column, -0.00001229);
+  expect(result).toBe('-0.00122900%');
+});
+
+test('formatColumnValue keeps percentage format when d3SmallNumberFormat is empty string', () => {
+  // Cleared Select controls produce `""` rather than `undefined`; this must
+  // not silently drop the column-level percentage formatter.
+  const column: DataColumnMeta = {
+    key: 'pct',
+    label: 'Pct',
+    dataType: GenericDataType.Numeric,
+    formatter: getNumberFormatter('.8%'),
+    isNumeric: true,
+    config: {
+      d3SmallNumberFormat: '',
+    },
+  };
+
+  const [, result] = formatColumnValue(column, -0.00001229);
+  expect(result).toBe('-0.00122900%');
+});
+
+test('formatColumnValue keeps percentage format when d3SmallNumberFormat is whitespace', () => {
+  const column: DataColumnMeta = {
+    key: 'pct',
+    label: 'Pct',
+    dataType: GenericDataType.Numeric,
+    formatter: getNumberFormatter('.4%'),
+    isNumeric: true,
+    config: {
+      d3SmallNumberFormat: '   ',
+    },
+  };
+
+  const [, result] = formatColumnValue(column, 0.00001229);
+  expect(result).toBe('0.0012%');
+});
+
+test('formatColumnValue still applies a configured d3SmallNumberFormat', () => {
+  const column: DataColumnMeta = {
+    key: 'pct',
+    label: 'Pct',
+    dataType: GenericDataType.Numeric,
+    formatter: getNumberFormatter('.2%'),
+    isNumeric: true,
+    config: {
+      d3SmallNumberFormat: '.8%',
+    },
+  };
+
+  // |value| < 1 so the small number formatter wins over the main `.2%`.
+  const [, result] = formatColumnValue(column, -0.00001229);
+  expect(result).toBe('-0.00122900%');
+});
