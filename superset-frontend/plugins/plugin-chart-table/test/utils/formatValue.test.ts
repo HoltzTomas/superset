@@ -153,3 +153,69 @@ test('formatColumnValue with small number format and currency', () => {
   expect(result).toContain('€');
   expect(result).toContain('0.5000');
 });
+
+// Regression tests for percentage formatting on very small non-zero
+// numbers. See https://github.com/apache/superset/issues/36189 — when a
+// column has a percentage D3 format (e.g. `.8%`) but no small-number
+// format, values like -0.00001229 must still be formatted with the
+// column's percentage formatter, not the SMART_NUMBER fallback.
+test.each([
+  ['.8%', -0.00001229, '0.00122900%'],
+  ['.4%', -0.00001229, '0.0012%'],
+  ['.2%', -0.00001229, '0.00%'],
+  ['.8%', 0.00001229, '0.00122900%'],
+])(
+  'formatColumnValue applies percentage format %s to small value %p',
+  (d3Format, value, expectedFraction) => {
+    const column: DataColumnMeta = {
+      key: 'pct',
+      label: 'pct',
+      dataType: GenericDataType.Numeric,
+      formatter: getNumberFormatter(d3Format),
+      isNumeric: true,
+    };
+    const [, result] = formatColumnValue(column, value);
+    expect(result).toContain(expectedFraction);
+    expect(result).toContain('%');
+  },
+);
+
+test.each([
+  ['undefined', undefined],
+  ['null', null],
+  ['empty string', ''],
+  ['whitespace string', '   '],
+])(
+  'formatColumnValue falls back to main formatter when d3SmallNumberFormat is %s',
+  (_label, d3SmallNumberFormat) => {
+    const column: DataColumnMeta = {
+      key: 'pct',
+      label: 'pct',
+      dataType: GenericDataType.Numeric,
+      formatter: getNumberFormatter('.8%'),
+      isNumeric: true,
+      config: {
+        // Cast through unknown so we can simulate the JSON-serialized
+        // shape from the database where this field can be null/"".
+        d3SmallNumberFormat: d3SmallNumberFormat as unknown as string,
+      },
+    };
+    const [, result] = formatColumnValue(column, -0.00001229);
+    expect(result).toContain('0.00122900%');
+  },
+);
+
+test('formatColumnValue uses small number format when explicitly set alongside percentage format', () => {
+  const column: DataColumnMeta = {
+    key: 'pct',
+    label: 'pct',
+    dataType: GenericDataType.Numeric,
+    formatter: getNumberFormatter('.2%'),
+    isNumeric: true,
+    config: {
+      d3SmallNumberFormat: '.6%',
+    },
+  };
+  const [, result] = formatColumnValue(column, -0.00001229);
+  expect(result).toContain('0.001229%');
+});

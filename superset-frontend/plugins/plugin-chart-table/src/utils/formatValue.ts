@@ -62,6 +62,22 @@ function formatValue(
   return [false, value.toString()];
 }
 
+/**
+ * Detect whether a column has a usable small-number format string.
+ *
+ * The column config is JSON-serialized in the database, so an unset
+ * value can come back as `null` or `""` rather than `undefined`. Treat
+ * any of those as "no small-number override" so we fall back to the
+ * column's main formatter (e.g. a percentage formatter) for values
+ * with `|value| < 1`.
+ */
+function hasSmallNumberFormat(d3SmallNumberFormat: unknown): boolean {
+  return (
+    typeof d3SmallNumberFormat === 'string' &&
+    d3SmallNumberFormat.trim() !== ''
+  );
+}
+
 export function formatColumnValue(
   column: DataColumnMeta,
   value: DataRecordValue,
@@ -69,15 +85,14 @@ export function formatColumnValue(
 ) {
   const { dataType, formatter, config = {}, currencyCodeColumn } = column;
   const isNumber = dataType === GenericDataType.Numeric;
-  const smallNumberFormatter =
-    config.d3SmallNumberFormat === undefined
-      ? formatter
-      : config.currencyFormat
-        ? new CurrencyFormatter({
-            d3Format: config.d3SmallNumberFormat,
-            currency: config.currencyFormat,
-          })
-        : getNumberFormatter(config.d3SmallNumberFormat);
+  const smallNumberFormatter = !hasSmallNumberFormat(config.d3SmallNumberFormat)
+    ? formatter
+    : config.currencyFormat
+      ? new CurrencyFormatter({
+          d3Format: config.d3SmallNumberFormat,
+          currency: config.currencyFormat,
+        })
+      : getNumberFormatter(config.d3SmallNumberFormat);
   return formatValue(
     isNumber && typeof value === 'number' && Math.abs(value) < 1
       ? smallNumberFormatter
