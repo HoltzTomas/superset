@@ -61,21 +61,33 @@ function formatValue(
   return [false, value.toString()];
 }
 
+/**
+ * Treat `undefined`, `null`, and empty/whitespace strings as "no small-number
+ * format set". Column configs are JSON-serialized in the database, so an
+ * unset value can come back as `null` rather than `undefined`; clearing the
+ * input in the UI can also leave an empty string. Without this, the small
+ * value branch falls through to `getNumberFormatter(null)`, which returns the
+ * SMART_NUMBER fallback and silently drops the column's main format
+ * (e.g. `.8%`) for any value with `|value| < 1`.
+ */
+function hasD3Format(value: unknown): value is string {
+  return typeof value === 'string' && value.trim() !== '';
+}
+
 export function formatColumnValue(
   column: DataColumnMeta,
   value: DataRecordValue,
 ) {
   const { dataType, formatter, config = {} } = column;
   const isNumber = dataType === GenericDataType.Numeric;
-  const smallNumberFormatter =
-    config.d3SmallNumberFormat === undefined
-      ? formatter
-      : config.currencyFormat
-        ? new CurrencyFormatter({
-            d3Format: config.d3SmallNumberFormat,
-            currency: config.currencyFormat,
-          })
-        : getNumberFormatter(config.d3SmallNumberFormat);
+  const smallNumberFormatter = !hasD3Format(config.d3SmallNumberFormat)
+    ? formatter
+    : config.currencyFormat
+      ? new CurrencyFormatter({
+          d3Format: config.d3SmallNumberFormat,
+          currency: config.currencyFormat,
+        })
+      : getNumberFormatter(config.d3SmallNumberFormat);
   return formatValue(
     isNumber && typeof value === 'number' && Math.abs(value) < 1
       ? smallNumberFormatter

@@ -153,3 +153,60 @@ test('formatColumnValue with small number format and currency', () => {
   expect(result).toContain('€');
   expect(result).toContain('0.5000');
 });
+
+// Regression tests for HoltzTomas/superset#20 (mirrors apache/superset#36189):
+// Percentage format on a Table column was silently dropped for very small
+// non-zero values when d3SmallNumberFormat was unset. Round-tripping the
+// column config through JSON could turn an unset value from `undefined` into
+// `null`, and clearing the small-number input in the UI could leave an empty
+// string, both of which fell through to `getNumberFormatter(<falsy>)` and
+// returned the SMART_NUMBER fallback instead of the column's main formatter.
+test.each([
+  ['.8%', '-0.00122900%'],
+  ['.4%', '-0.0012%'],
+  // `.2%` rounds the percentage to zero so d3 drops the sign; the assertion
+  // here is that the percentage formatter is still applied (output ends in
+  // `%`) instead of falling back to the SMART_NUMBER formatter.
+  ['.2%', '0.00%'],
+])(
+  'formatColumnValue applies %s percentage format to very small non-zero value',
+  (d3Format, expected) => {
+    const column: DataColumnMeta = {
+      key: 'pct',
+      label: 'Percent',
+      dataType: GenericDataType.Numeric,
+      formatter: getNumberFormatter(d3Format),
+      isNumeric: true,
+    };
+
+    const [, result] = formatColumnValue(column, -0.00001229);
+    expect(result).toBe(expected);
+  },
+);
+
+test.each([
+  ['undefined', undefined],
+  ['null', null],
+  ['empty string', ''],
+  ['whitespace', '   '],
+])(
+  'formatColumnValue falls back to main percentage formatter when d3SmallNumberFormat is %s',
+  (_label, d3SmallNumberFormat) => {
+    const column: DataColumnMeta = {
+      key: 'pct',
+      label: 'Percent',
+      dataType: GenericDataType.Numeric,
+      formatter: getNumberFormatter('.8%'),
+      isNumeric: true,
+      config: {
+        // Cast through unknown to exercise the JSON round-trip cases where
+        // the persisted value can come back as `null` even though the type
+        // is declared as an optional string.
+        d3SmallNumberFormat: d3SmallNumberFormat as unknown as string,
+      },
+    };
+
+    const [, result] = formatColumnValue(column, -0.00001229);
+    expect(result).toBe('-0.00122900%');
+  },
+);
