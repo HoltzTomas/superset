@@ -61,21 +61,30 @@ function formatValue(
   return [false, value.toString()];
 }
 
+// Column configs are JSON-serialized in storage and partially populated from
+// the UI. An unset small-number override may come back as undefined, null, or
+// an empty/whitespace string; any of those should fall back to the column's
+// main formatter rather than constructing a formatter from a falsy d3 format
+// (which collapses to the SMART_NUMBER fallback and silently drops percentage
+// formatting for values with `|value| < 1`).
+function hasSmallNumberFormat(d3Format: unknown): d3Format is string {
+  return typeof d3Format === 'string' && d3Format.trim() !== '';
+}
+
 export function formatColumnValue(
   column: DataColumnMeta,
   value: DataRecordValue,
 ) {
   const { dataType, formatter, config = {} } = column;
   const isNumber = dataType === GenericDataType.Numeric;
-  const smallNumberFormatter =
-    config.d3SmallNumberFormat === undefined
-      ? formatter
-      : config.currencyFormat
-        ? new CurrencyFormatter({
-            d3Format: config.d3SmallNumberFormat,
-            currency: config.currencyFormat,
-          })
-        : getNumberFormatter(config.d3SmallNumberFormat);
+  const smallNumberFormatter = hasSmallNumberFormat(config.d3SmallNumberFormat)
+    ? config.currencyFormat
+      ? new CurrencyFormatter({
+          d3Format: config.d3SmallNumberFormat,
+          currency: config.currencyFormat,
+        })
+      : getNumberFormatter(config.d3SmallNumberFormat)
+    : formatter;
   return formatValue(
     isNumber && typeof value === 'number' && Math.abs(value) < 1
       ? smallNumberFormatter
