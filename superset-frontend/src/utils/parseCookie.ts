@@ -22,8 +22,13 @@ type CookieMap = { [cookieId: string]: string };
 export default function parseCookie(cookie = document.cookie): CookieMap {
   return Object.fromEntries(
     cookie
-      .split('; ')
+      .split(/\s*;\s*/)
       .filter(x => x)
-      .map(x => x.split('=')),
+      .map(pair => {
+        const idx = pair.indexOf('=');
+        return idx === -1
+          ? [pair, '']
+          : [pair.slice(0, idx), pair.slice(idx + 1)];
+      }),
   );
 }
