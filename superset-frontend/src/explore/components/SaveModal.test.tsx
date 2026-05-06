@@ -265,6 +265,44 @@ test('disables overwrite option for non-owner', () => {
   expect(getByRole('radio', { name: 'Save (Overwrite)' })).toBeDisabled();
 });
 
+test('shows explanatory message when user is not a chart owner', () => {
+  const { getByText, getByRole } = setup(
+    {},
+    mockStore({
+      ...initialState,
+      user: { userId: 2 },
+    }),
+  );
+  expect(getByRole('radio', { name: 'Save (Overwrite)' })).toBeDisabled();
+  expect(
+    getByText('Must be a chart owner to overwrite the existing chart.'),
+  ).toBeInTheDocument();
+});
+
+test('does not show non-owner message when user can overwrite the chart', () => {
+  const { queryByText, getByRole } = setup();
+  expect(getByRole('radio', { name: 'Save (Overwrite)' })).toBeEnabled();
+  expect(
+    queryByText('Must be a chart owner to overwrite the existing chart.'),
+  ).not.toBeInTheDocument();
+});
+
+test('does not show non-owner message for a brand new chart', () => {
+  const { queryByText } = setup(
+    {},
+    mockStore({
+      ...initialState,
+      explore: {
+        ...initialState.explore,
+        slice: null,
+      },
+    }),
+  );
+  expect(
+    queryByText('Must be a chart owner to overwrite the existing chart.'),
+  ).not.toBeInTheDocument();
+});
+
 test('updates slice name and selected dashboard', async () => {
   const dashboardId = mockEvent.value;
   const saveDataset = jest.fn().mockResolvedValue(undefined);

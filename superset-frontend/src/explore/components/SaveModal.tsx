@@ -35,6 +35,7 @@ import {
   Divider,
   Flex,
   TreeSelect,
+  Typography,
 } from '@superset-ui/core/components';
 import { logging } from '@apache-superset/core/utils';
 import { t } from '@apache-superset/core/translation';
@@ -126,6 +127,13 @@ class SaveModal extends Component<SaveModalProps, SaveModalState> {
     return (
       this.props.slice?.owners?.includes(this.props.user.userId) &&
       !this.props.slice?.is_managed_externally
+    );
+  }
+
+  isExistingChartNotOwned(): boolean {
+    return (
+      Boolean(this.props.slice) &&
+      !this.props.slice?.owners?.includes(this.props.user.userId)
     );
   }
 
@@ -609,6 +617,19 @@ class SaveModal extends Component<SaveModalProps, SaveModalState> {
           >
             {t('Save (Overwrite)')}
           </Radio>
+          {this.isExistingChartNotOwned() && (
+            <Typography.Text
+              type="secondary"
+              data-test="save-overwrite-disabled-reason"
+              css={css`
+                display: block;
+                margin-left: ${this.props.theme.sizeUnit * 6}px;
+                margin-bottom: ${this.props.theme.sizeUnit}px;
+              `}
+            >
+              {t('Must be a chart owner to overwrite the existing chart.')}
+            </Typography.Text>
+          )}
           <Radio
             id="saveas-radio"
             data-test="saveas-radio"
