@@ -37,4 +37,20 @@ describe('parseCookie', () => {
   test('accepts an arg', () => {
     expect(parseCookie('val=foo')).toEqual({ val: 'foo' });
   });
+
+  test('parses compact cookie strings without spaces', () => {
+    expect(parseCookie('a=1;b=2')).toEqual({ a: '1', b: '2' });
+  });
+
+  test('preserves values containing equals signs', () => {
+    expect(parseCookie('token=a=b=c')).toEqual({ token: 'a=b=c' });
+  });
+
+  test('handles mixed whitespace around semicolons', () => {
+    expect(parseCookie('a=1 ;  b=2;c=3')).toEqual({
+      a: '1',
+      b: '2',
+      c: '3',
+    });
+  });
 });

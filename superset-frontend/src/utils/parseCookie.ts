@@ -20,10 +20,17 @@
 type CookieMap = { [cookieId: string]: string };
 
 export default function parseCookie(cookie = document.cookie): CookieMap {
-  return Object.fromEntries(
-    cookie
-      .split('; ')
-      .filter(x => x)
-      .map(x => x.split('=')),
-  );
+  const result: CookieMap = {};
+  cookie
+    .split(/\s*;\s*/)
+    .filter(pair => pair)
+    .forEach(pair => {
+      const index = pair.indexOf('=');
+      if (index === -1) {
+        result[pair] = '';
+      } else {
+        result[pair.slice(0, index)] = pair.slice(index + 1);
+      }
+    });
+  return result;
 }
