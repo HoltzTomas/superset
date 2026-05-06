@@ -67,15 +67,24 @@ export function formatColumnValue(
 ) {
   const { dataType, formatter, config = {} } = column;
   const isNumber = dataType === GenericDataType.Numeric;
-  const smallNumberFormatter =
-    config.d3SmallNumberFormat === undefined
-      ? formatter
-      : config.currencyFormat
-        ? new CurrencyFormatter({
-            d3Format: config.d3SmallNumberFormat,
-            currency: config.currencyFormat,
-          })
-        : getNumberFormatter(config.d3SmallNumberFormat);
+  // Treat null/undefined/empty/whitespace-only `d3SmallNumberFormat` as unset.
+  // Column config is JSON-serialized in the backend, which converts `undefined`
+  // to `null`, and cleared Select controls produce `""`. Without this guard, the
+  // small-number branch would call `getNumberFormatter(null|"")` and fall back
+  // to SMART_NUMBER, silently overriding the column's own format (e.g. `.8%`)
+  // for values with `Math.abs(value) < 1`.
+  const smallNumberFormat = config.d3SmallNumberFormat;
+  const isSmallNumberFormatUnset =
+    smallNumberFormat == null ||
+    (typeof smallNumberFormat === 'string' && smallNumberFormat.trim() === '');
+  const smallNumberFormatter = isSmallNumberFormatUnset
+    ? formatter
+    : config.currencyFormat
+      ? new CurrencyFormatter({
+          d3Format: smallNumberFormat,
+          currency: config.currencyFormat,
+        })
+      : getNumberFormatter(smallNumberFormat);
   return formatValue(
     isNumber && typeof value === 'number' && Math.abs(value) < 1
       ? smallNumberFormatter
