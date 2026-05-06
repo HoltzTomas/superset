@@ -129,6 +129,14 @@ class SaveModal extends Component<SaveModalProps, SaveModalState> {
     );
   }
 
+  isNonOwnerOfExistingSlice(): boolean {
+    return (
+      !!this.props.slice &&
+      Array.isArray(this.props.slice?.owners) &&
+      !this.props.slice.owners.includes(this.props.user.userId)
+    );
+  }
+
   async componentDidMount() {
     let { dashboardId } = this.props;
     if (!dashboardId) {
@@ -609,6 +617,18 @@ class SaveModal extends Component<SaveModalProps, SaveModalState> {
           >
             {t('Save (Overwrite)')}
           </Radio>
+          {this.isNonOwnerOfExistingSlice() && (
+            <div
+              data-test="save-overwrite-disabled-reason"
+              css={(theme: SupersetTheme) => css`
+                margin-left: ${theme.sizeUnit * 6}px;
+                color: ${theme.colorTextSecondary};
+                font-size: ${theme.fontSizeSM}px;
+              `}
+            >
+              {t('Must be a chart owner to overwrite the existing chart.')}
+            </div>
+          )}
           <Radio
             id="saveas-radio"
             data-test="saveas-radio"
